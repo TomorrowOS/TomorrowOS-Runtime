@@ -217,7 +217,7 @@
         uptimeSec: info.uptimeSec ?? null,
         online: root.navigator ? root.navigator.onLine !== false : null,
         deviceId: info.deviceId || null,
-        model: info.model || null,
+        model: info.realModel || info.model || null,
         firmware: info.firmware || null,
         serialNumber: info.serialNumber || null,
         platform: info.platform || "browser"
@@ -322,7 +322,13 @@
           appVersion: current.version || ""
         };
       },
-      disconnect: () => pairing.disconnect()
+      disconnect: () => pairing.disconnect(),
+      // Shell events the operator should see in the CMS device logs.
+      log(level, message) {
+        try {
+          pairing.send({ type: "device.log", level, source: "runtime", message, timestamp: new Date().toISOString() });
+        } catch { /* a closed CMS connection has no log to write to */ }
+      }
     });
     pairing = RT.createPairingSession({
       onEvent(data) {

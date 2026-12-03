@@ -26,9 +26,20 @@
     const guest = options.guest;
     const deviceInfo = options.deviceInfo;
     const disconnect = options.disconnect || function () {};
+    const log = typeof options.log === "function" ? options.log : function () {};
 
     function askGuest(method, params) {
       return guest.ask(method, params || {}, GUEST_TIMEOUTS[method] || GUEST_TIMEOUT_MS);
+    }
+
+    // Firmware update is a Samsung Tizen call. Any other platform reports it unsupported.
+    function isTizen() {
+      let platform = "";
+      try { platform = String((deviceInfo() || {}).platform || ""); } catch { platform = ""; }
+      if (!platform) {
+        try { platform = String(hostApi().getCapabilities().platform || ""); } catch { platform = ""; }
+      }
+      return /tizen/i.test(platform);
     }
 
     function capabilities() {
@@ -41,6 +52,7 @@
           "device.power.reboot": supported(caps.reboot),
           "device.telemetry.captureScreen": supported(caps.captureScreen || guest.has("device.telemetry.captureScreen")),
           "device.display.setOnOffTimer": supported(caps.panelMute),
+          "device.firmware.update": supported(isTizen() && caps.firmwareUpdate && typeof hostApi().updateFirmware === "function"),
           "device.content.setPolicy": supported(guest.has("device.content.setPolicy")),
           "device.content.clear": supported(guest.has("device.content.clear"))
         }
@@ -76,6 +88,29 @@
       };
     }
 
+    // The CMS decides which file suits this model. The device only starts the update
+    // and reports progress; the screen itself validates the firmware.
+    function firmwareUpdate(params) {
+      const host = hostApi();
+      if (!isTizen() || !host.getCapabilities().firmwareUpdate || typeof host.updateFirmware !== "function") {
+        throw new Error("Firmware update is not available on this device");
+      }
+      let lastLogAt = 0;
+      const started = host.updateFirmware(params, (progress) => {
+        const now = Date.now();
+        if (now - lastLogAt < 5000) return;
+        lastLogAt = now;
+        let text;
+        try { text = typeof progress === "string" ? progress : JSON.stringify(progress); } catch { text = String(progress); }
+        log("info", `Firmware update progress: ${text}`);
+      });
+      log("info", `Firmware update started: ${params?.version || ""}`);
+      return {
+        status: "accepted",
+        data: { message: "Firmware update started", ...started }
+      };
+    }
+
     function setOnOffTimer(params) {
       const input = Object.prototype.hasOwnProperty.call(params, "onOffTimer") ? params.onOffTimer : params;
       const schedule = input && typeof input === "object" ? input : { clear: true };
@@ -91,6 +126,7 @@
         if (method === "device.telemetry.captureScreen") return await captureScreen();
         if (method === "device.power.reboot") return await reboot();
         if (method === "device.display.setOnOffTimer") return setOnOffTimer(params);
+        if (method === "device.firmware.update") return firmwareUpdate(params);
         if (guest.has(method)) return success(await askGuest(method, params));
         throw new Error(`Unsupported command: ${method || "unknown"}`);
       } catch (err) {
