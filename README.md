@@ -935,9 +935,7 @@ See the [TomorrowOS Roadmap](https://github.com/TomorrowOS/TomorrowOS/blob/main/
 
 The broader TomorrowOS project is released under the Apache License 2.0.
 
-However, this Runtime repository must include its own applicable licence or an explicit licensing statement before third-party redistribution rights can be assumed.
-
-The maintainers should confirm and publish the intended licence and any required notices.
+This Runtime repository is released under the Apache License 2.0. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for full terms and attribution notices.
 
 See the [main TomorrowOS repository](https://github.com/TomorrowOS/TomorrowOS) for the broader project's licensing information.
 
